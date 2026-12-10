@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3c8c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Fit für Volleyball</title>
+<meta name="claude:search" content="Eine Trainings-App für einen 31-Tage-Plan zu Hause neben dem Volleyballverein. Man sieht das heutige Training, hakt Sätze ab, startet einen Pausen-Timer, liest Übungsanleitungen und Rezepte und trägt sein Gewicht in einen Verlauf ein. Gestaltet wie eine Vereins-App in Hallenblau und Ballgelb mit einem Raster aus 31 Tagen als Fortschrittsanzeige.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, sporty and encouraging
+   IDEA the club's training card on a clipboard: blue hall floor, yellow ball, a 31-day tally board
+   PICTURE the 31-day grid as a tally board, cells filling in as sessions are done
+   COLOUR court blue band, white ground, ball yellow for what matters, light blue for mobility, grey for rest
+   TYPE Barlow Condensed (jersey lettering) + Barlow
+   LAYOUT phone first: band with day and grid, session list below, tab bar at the bottom; centred column up to 720px on a laptop */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07132a);--ink:light-dark(#0e1a2b,#e9eef8);--mut:light-dark(#5b6678,#9aa8c2);--band:light-dark(#0b3c8c,#0a2d68);--y:#ffc61a;--card:light-dark(#f1f4fa,#0f1f3d);--line:light-dark(#dde3ee,#1f3258);--lb:light-dark(#8cc4ff,#4f8fd6);--rest:light-dark(#d5dbe5,#2a3a58)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding:18px 0 20px}
+.top .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top h1{font-size:clamp(34px,8vw,46px)}
+.top .sub{color:#cfe0ff;font-size:15px}
+.nav{display:flex;gap:8px}
+.nav button{width:44px;height:44px;border-radius:50%;border:2px solid #ffffff55;background:transparent;color:#fff;font-size:20px}
+.nav button:disabled{opacity:.35;cursor:default}
+.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:16px}
+.board .wh{font-size:13px;color:#cfe0ff;text-align:center}
+.cell{aspect-ratio:2;border-radius:8px;border:0;background:#ffffff1f;color:#fff;font:600 14px/1 "Barlow Condensed",sans-serif;display:flex;align-items:flex-end;justify-content:space-between;padding:5px 6px;position:relative}
+.cell small{font:500 11px Barlow,sans-serif;opacity:.8}
+.cell.done{background:var(--y);color:#0e1a2b}
+.cell.cur{box-shadow:0 0 0 3px #fff}
+.cell.today::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--y)}
+.cell.done.today::after{background:#0e1a2b}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:#cfe0ff}
+.save{display:inline-block;margin-top:10px;font-size:13px;color:#cfe0ff}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <div class="sub" id="hdate">&nbsp;</div>
+        <h1 id="htitle">Tag 1 von 31</h1>
+      </div>
+      <div class="nav">
+        <button id="prev" aria-label="Vorheriger Tag">‹</button>
+        <button id="next" aria-label="Nächster Tag">›</button>
+      </div>
+    </div>
+    <div class="board" id="board" aria-label="31-Tage-Übersicht"></div>
+    <div class="legend"><span>A/B Kraft</span><span>V Verein</span><span>S Schulter</span><span>G Gehen</span><span>Gelb = erledigt</span></div>
+    <span class="save" id="save">Wird geladen …</span>
+  </div>
+</header>
+
+<style>
+.view{display:none;padding:20px 0 28px}
+.view.on{display:block}
+.kind{display:inline-block;font:600 14px Barlow,sans-serif;padding:4px 12px;border-radius:99px;background:var(--card);margin-bottom:8px}
+.kind.k-A,.kind.k-B{background:var(--band);color:#fff}
+.kind.k-V{background:var(--y);color:#0e1a2b}
+.kind.k-M{background:var(--lb);color:#0e1a2b}
+h2{font-size:32px;margin-bottom:6px}
+.lead{color:var(--mut);margin:0 0 16px}
+.warm{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.warm summary{font-weight:600;cursor:pointer;min-height:28px}
+.ex{border-top:1px solid var(--line);padding:14px 0}
+.ex .h{display:flex;align-items:center;gap:12px}
+.ex .nm{flex:1;font-weight:600;font-size:17px;line-height:1.25}
+.ex .rx{color:var(--mut);font-size:15px;font-weight:500}
+.sets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.set{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;font:600 15px "Barlow Condensed",sans-serif}
+.set.on{background:var(--y);border-color:var(--y);color:#0e1a2b}
+.info{border:0;background:none;color:var(--mut);font-size:14px;text-decoration:underline;padding:8px 0 0;min-height:44px}
+.how{background:var(--card);border-radius:10px;padding:10px 12px;margin-top:4px;font-size:15px}
+.how p{margin:0 0 6px}.how p:last-child{margin:0}
+.finish{width:100%;min-height:52px;border-radius:12px;border:0;background:var(--band);color:#fff;font:700 20px "Barlow Condensed",sans-serif;margin-top:18px}
+.finish.on{background:var(--y);color:#0e1a2b}
+.tip{font-size:15px;color:var(--mut);margin-top:14px}
+</style>
+<main class="wrap">
+<section class="view on" id="v-today" aria-live="polite"></section>
+
+<style>
+.timer[hidden]{display:none}
+.timer{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
+.timer .in{pointer-events:auto;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:99px;padding:6px 6px 6px 16px;box-shadow:0 6px 20px #0003}
+.timer b{font:700 24px "Barlow Condensed",sans-serif;min-width:54px;font-variant-numeric:tabular-nums}
+.timer button{min-height:40px;padding:0 14px;border-radius:99px;border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:600}
+.timer button.go{background:var(--y);color:#0e1a2b}
+</style>
+<div class="timer" id="timer" hidden><div class="in"><b id="tt">1:30</b><button class="go" data-t="60">60 s</button><button class="go" data-t="90">90 s</button><button id="tstop">Stopp</button></div></div>
+
+<style>
+.wk{margin-bottom:18px}
+.wk h3{font-size:22px;margin-bottom:6px}
+.pl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;min-height:52px}
+.pl .n{font:700 20px "Barlow Condensed",sans-serif;width:34px}
+.pl .d{color:var(--mut);width:28px;font-size:14px}
+.pl .t{flex:1}
+.pl .c{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
+.pl .c.on{background:var(--y);border-color:var(--y);color:#0e1a2b}
+.setg{background:var(--card);border-radius:12px;padding:14px;margin-bottom:20px;display:grid;gap:10px}
+.setg label{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-weight:600}
+.bt{font-size:15px;color:var(--mut)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button,.btns .btn{min-height:44px;padding:10px 16px;border-radius:10px;border:1.5px solid var(--band);background:none;color:var(--ink);font-weight:600;cursor:pointer}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+</style>
+<section class="view" id="v-plan">
+  <h2>Dein 31-Tage-Plan</h2>
+  <p class="lead">Dienstag und Donnerstag ist immer Verein, Montag Kraft A, Mittwoch Schultern und Cardio, Freitag Pause, Samstag Kraft B, Sonntag Spaziergang. Du kannst an jedem Wochentag starten. Bei Schichtwechsel darfst du Einheiten verschieben, nur Kraft A und B nicht an zwei Tagen hintereinander.</p>
+  <div class="setg">
+    <label for="start">Startdatum (Tag 1) <input type="date" id="start"></label>
+  </div>
+  <div class="setg">
+    <b>Daten sichern</b>
+    <span class="bt">Ohne Claude liegen deine Einträge nur auf diesem Gerät. Speicher ab und zu eine Sicherung, z. B. vor einem Handywechsel.</span>
+    <div class="btns"><button type="button" id="exp">Sicherung speichern</button><label class="btn" for="imp">Sicherung laden</label><input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <span class="bt" id="bmsg" role="status"></span>
+  </div>
+  <div id="plist"></div>
+</section>
+
+<style>
+.goal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.goal div{background:var(--card);border-radius:12px;padding:10px 12px}
+.goal b{display:block;font:700 clamp(22px,6vw,30px) "Barlow Condensed",sans-serif;white-space:nowrap}
+.goal span{font-size:13px;color:var(--mut)}
+.meal h3{font-size:24px;margin:22px 0 6px}
+.rc{border-top:1px solid var(--line)}
+.rc summary{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;min-height:52px;cursor:pointer;list-style:none}
+.rc summary::-webkit-details-marker{display:none}
+.rc summary b{font-weight:600}
+.rc summary span{color:var(--mut);font-size:14px;white-space:nowrap}
+.rc ul{margin:0 0 8px;padding-left:20px}
+.rc ol{margin:0 0 8px;padding-left:20px}
+.rc .m{font-size:14px;color:var(--mut);margin:0 0 8px}
+.rc .tp{font-size:15px;font-style:italic;color:var(--mut);margin:0 0 12px}
+.portion{display:flex;gap:8px;align-items:center;margin:0 0 10px;font-size:14px}
+.portion button{min-width:44px;min-height:36px;border-radius:99px;border:1.5px solid var(--line);background:none}
+.portion button.on{background:var(--band);border-color:var(--band);color:#fff}
+.rules{background:var(--card);border-radius:12px;padding:12px 14px;font-size:15px}
+.rules p{margin:0 0 8px}.rules p:last-child{margin:0}
+</style>
+<section class="view" id="v-food">
+  <h2>Ernährung</h2>
+  <p class="lead">Pro Tag ein Rezept je Mahlzeit, dazu 1 Stück Obst und 20 g Nüsse. Mahlzeit 1 isst du nach dem Aufstehen, egal welche Schicht.</p>
+  <div class="goal"><div><b>2.700</b><span>kcal am Tag</span></div><div><b>170–190 g</b><span>Eiweiß</span></div><div><b>3 l</b><span>Wasser</span></div></div>
+  <div id="meals"></div>
+  <h3 style="font-size:24px;margin:24px 0 8px">Regeln für den Schichtdienst</h3>
+  <div class="rules">
+    <p>Iss etwa alle 3–4 Stunden nach dem Aufstehen. Der Spätsnack kommt vor deinem Schlaf, auch wenn das morgens ist.</p>
+    <p>Bei Nachtschicht kochst du vor und nimmst Boxen mit. Nachts isst du eher leicht und eiweißreich. Ab 6 Stunden vor dem Schlafen kein Koffein mehr.</p>
+    <p>Keine Softdrinks oder Säfte, Alkohol nur selten. Zero-Getränke sind in Ordnung.</p>
+    <p>Wenn du 3 Wochen lang nicht abnimmst, nimm täglich ca. 200 kcal weniger, z. B. die Nüsse weglassen.</p>
+  </div>
+</section>
+
+<style>
+.wform{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.wform input[type=number]{width:120px}
+.wform button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--band);color:#fff;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 12px}
+.stats b{display:block;font:700 clamp(22px,6vw,30px) "Barlow Condensed",sans-serif;white-space:nowrap}
+.stats span{font-size:13px;color:var(--mut)}
+.fig{position:relative;height:220px;margin-bottom:16px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
+.wl2{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-variant-numeric:tabular-nums}
+.wl2 button{border:0;background:none;color:var(--mut);min-height:44px;padding:0 8px;font-size:14px;text-decoration:underline}
+.empty{color:var(--mut);padding:20px 0}
+</style>
+<section class="view" id="v-weight">
+  <h2>Gewicht</h2>
+  <p class="lead">Einmal pro Woche wiegen, morgens und nüchtern. Achte auf den Trend, nicht auf einzelne Tage. Ziel: etwa 0,5 kg pro Woche.</p>
+  <form class="wform" id="wform">
+    <input type="date" id="wdate" aria-label="Datum" required>
+    <input type="number" id="wkg" step="0.1" min="40" max="250" inputmode="decimal" placeholder="kg" aria-label="Gewicht in kg" required>
+    <button type="submit">Eintragen</button>
+  </form>
+  <div class="stats"><div><b id="s0">110,0</b><span>Start (kg)</span></div><div><b id="s1">–</b><span>Aktuell (kg)</span></div><div><b id="s2">–</b><span>Verändert</span></div></div>
+  <div class="fig" id="wfig"><svg id="wsvg" role="img" aria-label="Gewichtsverlauf"></svg></div>
+  <div id="wlist"></div>
+</section>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs button{border:0;background:none;min-height:64px;font-weight:600;font-size:15px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tabs button::before{content:"";width:22px;height:4px;border-radius:2px;background:transparent}
+.tabs button.on{color:var(--ink)}
+.tabs button.on::before{background:var(--y)}
+</style>
+<nav class="tabs" aria-label="Bereiche">
+  <button class="on" data-v="today">Heute</button>
+  <button data-v="plan">Plan</button>
+  <button data-v="food">Essen</button>
+  <button data-v="weight">Gewicht</button>
+</nav>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const fmt=n=>Number(n).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+
+/* ---------- Übungen ---------- */
+const EX={
+ squat:['Kniebeuge auf Stuhl','Füße schulterbreit, Po nach hinten, in 3 Sekunden auf den Stuhl setzen, kurz antippen, kraftvoll aufstehen. Knie zeigen in Richtung Zehen.','Ohne Stuhl, später Rucksack vor der Brust.'],
+ push:['Liegestütz erhöht','Hände auf Tischkante oder Sofalehne, Körper eine Linie, Brust zur Kante, wegdrücken.','Niedrigere Unterlage: Stuhl, Stufe, später Boden.'],
+ lunge:['Ausfallschritt rückwärts','Großer Schritt nach hinten, hinteres Knie fast zum Boden, über die vordere Ferse zurückdrücken. Anfangs an der Wand festhalten.','Rucksack aufsetzen.'],
+ bridge:['Glute Bridge','Rückenlage, Füße nah am Po, Hüfte hochdrücken, oben 2 Sekunden Po anspannen.','Einbeinig oder Rucksack auf die Hüfte.'],
+ row:['Rudern mit Band','Band an der Türklinke (Tür zu) oder um die Füße, Ellbogen nah am Körper nach hinten ziehen, Schulterblätter zusammen.','Stärkeres Band, weiter weg stehen.'],
+ plank:['Plank','Unterarme unter den Schultern, Po anspannen, Körper eine Linie. Anfangs auf den Knien erlaubt.','Länger halten.'],
+ step:['Step-up','Ganzer Fuß auf Stufe oder Box, über das obere Bein hochdrücken, langsam wieder runter.','Höhere Stufe, Rucksack.'],
+ rdl:['Rumänisches Kreuzheben','Rucksack in den Händen, Knie leicht gebeugt, Po weit nach hinten, Rücken gerade, bis es hinten im Oberschenkel zieht, dann Hüfte nach vorn.','Schwererer Rucksack, später einbeinig.'],
+ press:['Schulterdrücken mit Band','Auf dem Band stehen, Griffe auf Schulterhöhe, nach oben drücken, kein Hohlkreuz.','Stärkeres Band.'],
+ calf:['Wadenheben','Fußballen auf der Stufenkante, Fersen tief runter, ganz hoch auf die Zehen.','Einbeinig.'],
+ side:['Seitstütz','Ellbogen unter der Schulter, Hüfte hoch, Körper gerade. Anfangs Knie am Boden.','Beine gestreckt, länger halten.'],
+ bug:['Dead Bug','Rückenlage, Arme hoch, Knie 90°. Unterer Rücken bleibt am Boden, gegengleich Arm und Bein strecken.','Langsamer, Beine weiter strecken.'],
+ ext:['Außenrotation mit Band','Ellbogen am Körper und 90° gebeugt, Unterarm gegen das Band nach außen drehen.','Stärkeres Band.'],
+ ytw:['Y-T-W','Bauchlage, Arme nacheinander als Y, T und W anheben, Daumen nach oben, Schulterblätter nach hinten unten.','Kleine Wasserflaschen in die Hände.'],
+ cardio:['Lockeres Cardio','Zügig gehen, Rad oder Heimtrainer. Du kannst noch reden, kommst aber leicht ins Schwitzen.','Länger, ab Woche 3 leichte Steigungen.'],
+ mob:['Mobility','Je 2× 30 Sekunden: Hüftbeuger-Dehnung im Kniestand, Wadendehnung an der Wand, Brustdehnung im Türrahmen, Kindhaltung.',''],
+ jump:['Squat Jump','Leicht in die Hocke, explosiv hochspringen, leise und weich landen: Knie beugen, Knie zeigen nach außen, Hüfte nach hinten.','Erst nach weiteren Wochen steigern.'],
+ walk:['Zügiger Spaziergang','Draußen zügig gehen. Danach wiegen: morgens, nüchtern, im Tab Gewicht eintragen.','Länger gehen.'],
+ club:['Vereinstraining','1–2 Stunden vorher ein Snack (z. B. Bananen-Quark), danach eine eiweißreiche Mahlzeit. Fällt das Training aus, z. B. an Feiertagen: 30 Minuten zügig gehen.',''],
+ rest:['Pause','Erholung. Viel trinken, gut schlafen und Essen für die nächsten Tage vorkochen.','']
+};
+const A=[['squat',['10','10','12','12 ohne Stuhl']],['push',['8','8','10','10, niedriger']],['lunge',['6/Bein','8/Bein','10/Bein','10/Bein + Rucksack']],['bridge',['12','12','15','15 + Rucksack']],['row',['10','10','12','12, stärkeres Band']],['plank',['20 s','20 s','30 s','40 s']]];
+const B=[['step',['8/Bein','8/Bein','10/Bein','10/Bein + Rucksack']],['rdl',['10','10','12','12, schwerer']],['press',['8','8','10','12']],['calf',['12','12','15','10 einbeinig']],['side',['15 s/Seite','20 s/Seite','25 s/Seite','30 s/Seite']],['bug',['8','8','10','12']]];
+const CAR=[20,25,30,35,35],WALK=[30,35,40,45,50];
+const KIND={A:'Kraft A',B:'Kraft B',V:'Verein',M:'Schulter + Cardio',P:'Pause',S:'Spaziergang'};
+const ORDER=['S','A','V','M','V','P','B']; /* nach Wochentag: So, Mo, Di, Mi, Do, Fr, Sa */
+const WEEKN=['Einstieg','Aufbau','Mehr Wiederholungen','Schwerer','Start Sprungtraining'];
+function plan(n){
+  const w=Math.min(Math.ceil(n/7),5),wi=Math.min(w,4)-1,k=ORDER[dateOf(n).getDay()],s=w===1?2:3;
+  const jump=(k==='A'||k==='B')&&w===5;
+  let ex=[];
+  if(jump) ex.push(['jump',3,'5']);
+  if(k==='A') ex=ex.concat(A.map(([id,r])=>[id,s,r[wi]]));
+  if(k==='B') ex=ex.concat(B.map(([id,r])=>[id,s,r[wi]]));
+  if(k==='M') ex=[['ext',s,'15'],['ytw',s,'8'],['cardio',1,CAR[w-1]+' Min.'],['mob',1,'5 Min.']];
+  if(k==='V') ex=[['club',1,'']];
+  if(k==='P') ex=[['rest',1,'']];
+  if(k==='S') ex=[['walk',1,WALK[w-1]+' Min.']];
+  return {n,w,k,ex};
+}
+
+/* ---------- Rezepte ---------- */
+const MEALS=[
+ ['Frühstück',[
+  ['Overnight-Oats mit Skyr',680,46,'5 Min. am Vorabend',['80 g zarte Haferflocken','250 g Skyr natur','150 ml Milch 1,5 %','125 g Beeren (TK)','15 g Walnüsse','1 Prise Zimt, nach Wunsch Süßstoff'],['Haferflocken, Skyr, Milch und Zimt in einem Glas verrühren.','Gefrorene Beeren obendrauf geben, sie tauen über Nacht auf.','Mindestens 4 Std. kühlen. Vor dem Essen gehackte Walnüsse darüber.'],'Hält 2 Tage im Kühlschrank, gut zum Mitnehmen.'],
+  ['Rührei mit Vollkornbrot',620,41,'10 Min.',['3 Eier (M)','100 g Eiklar (Tetrapak)','100 g Vollkornbrot (2 Scheiben)','150 g Tomaten oder Paprika','Schnittlauch, Salz, Pfeffer','½ TL Öl','1 Apfel'],['Eier und Eiklar mit Salz und Pfeffer verquirlen.','In wenig Öl bei mittlerer Hitze langsam stocken lassen, dabei zusammenschieben.','Mit Schnittlauch, Brot, Gemüse und Apfel essen.'],''],
+  ['Quark-Bowl mit Banane',565,44,'5 Min.',['250 g Magerquark','100 g Naturjoghurt 1,5 %','50 g Haferflocken','1 Banane (ca. 120 g)','10 g geschrotete Leinsamen','Zimt oder Vanille-Aroma'],['Quark und Joghurt glatt rühren, mit Zimt oder Vanille abschmecken.','Banane in Scheiben, mit Haferflocken und Leinsamen darauf.'],'']]],
+ ['Mittagessen',[
+  ['Hähnchen-Wrap',580,47,'15 Min.',['2 Vollkorn-Wraps (je ca. 60 g)','150 g Hähnchenbrustfilet','150 g Salat, Gurke, Tomate','50 g Naturjoghurt 1,5 %','½ Knoblauchzehe, Salz, Pfeffer, Paprikapulver','½ TL Öl'],['Hähnchen in Streifen schneiden, würzen und in wenig Öl 6–8 Min. durchbraten.','Joghurt mit gepresstem Knoblauch und Salz verrühren.','Wraps kurz erwärmen, mit Soße bestreichen, belegen und einrollen.'],'Schmeckt auch kalt, in Alufolie mitnehmen.'],
+  ['Thunfisch-Nudelsalat',630,50,'15 Min., gut vorzubereiten',['80 g Vollkornnudeln (roh)','1 Dose Thunfisch im eigenen Saft (ca. 130 g abgetropft)','100 g Mais (abgetropft)','150 g Paprika und Gurke','100 g Naturjoghurt 1,5 %','1 TL Senf, 1 TL Olivenöl, Salz, Pfeffer, Petersilie'],['Nudeln kochen, kalt abspülen.','Gemüse würfeln, Thunfisch zerpflücken.','Joghurt, Senf, Öl, Salz und Pfeffer verrühren, alles mischen.'],'Für 3 Tage Mengen ×3 nehmen und in Boxen teilen.'],
+  ['Puten-Gemüse-Pfanne mit Reis',570,45,'25 Min.',['150 g Putenbrust','70 g Reis (roh)','300 g Paprika, Zucchini, Champignons','1 EL Rapsöl (10 g)','2 EL Sojasauce, 1 TL Curry, Pfeffer'],['Reis kochen.','Pute würfeln und in Öl 5 Min. scharf anbraten.','Gemüse dazu, 6–8 Min. braten, mit Sojasauce, Curry und Pfeffer abschmecken.'],'Geht auch als Abendessen.']]],
+ ['Snack vor dem Training',[
+  ['Bananen-Quark',305,31,'3 Min.',['250 g Magerquark','1 Banane (ca. 120 g)','1 TL Honig (7 g)','Schuss Wasser oder Milch'],['Quark cremig rühren, Banane in Scheiben unterheben, Honig darüber.'],'1–2 Stunden vor dem Volleyball.'],
+  ['Protein-Shake mit Banane',365,35,'2 Min.',['30 g Whey-Proteinpulver','300 ml Milch 1,5 %','1 Banane'],['Alles im Shaker schütteln oder mixen.'],'Gut direkt nach dem Vereinstraining.']]],
+ ['Abendessen',[
+  ['Ofen-Lachs mit Kartoffeln und Brokkoli',640,43,'30 Min.',['150 g Lachsfilet (TK geht auch)','300 g Kartoffeln','250 g Brokkoli','1 TL Olivenöl','½ Zitrone, Dill, Salz, Pfeffer'],['Ofen auf 200 °C. Kartoffeln vierteln, mit Öl, Salz und Pfeffer 15 Min. backen.','Gewürzten Lachs und Brokkoli dazulegen.','12–15 Min. weiterbacken, mit Zitrone beträufeln.'],''],
+  ['Chili con Carne (4 Portionen)',650,43,'40 Min., Werte pro Portion',['500 g Rinderhack (max. 5 % Fett)','2 Zwiebeln, 2 Paprika, 2 Knoblauchzehen','800 g passierte Tomaten','1 Dose Kidneybohnen (ca. 400 g abgetropft)','1 Dose Mais (ca. 285 g abgetropft)','240 g Reis (roh)','1 EL Öl, 1 EL Tomatenmark, 2 TL Paprikapulver, 1 TL Kreuzkümmel, Chili, Salz'],['Gemüse würfeln, Hack im Öl krümelig braten.','Zwiebeln, Knoblauch, Tomatenmark und Gewürze 2 Min. mitrösten.','Paprika, Tomaten, Bohnen und Mais zugeben, 20 Min. köcheln.','Reis kochen, alles auf 4 Boxen verteilen.'],'Hält 4 Tage im Kühlschrank oder 3 Monate eingefroren.',4],
+  ['Linsen-Bolognese (2 Portionen)',660,40,'30 Min., Werte pro Portion',['120 g rote Linsen (roh)','140 g Vollkornspaghetti (roh)','400 g passierte Tomaten','1 Zwiebel, 1 Möhre, 1 Knoblauchzehe','1 TL Olivenöl, Oregano, Salz, Pfeffer','200 g Skyr natur','20 g Parmesan'],['Zwiebel, Möhre und Knoblauch fein würfeln, 3 Min. anbraten.','Linsen, Tomaten und 200 ml Wasser zugeben, 12–15 Min. köcheln.','Spaghetti kochen, anrichten, je 100 g Skyr und 10 g Parmesan darauf.'],'',2]]],
+ ['Spätsnack',[
+  ['Hüttenkäse mit Gemüse',220,25,'3 Min.',['200 g Hüttenkäse','150 g Gurke, Tomate oder Radieschen','Schnittlauch, Pfeffer'],['Gemüse schneiden, mit Hüttenkäse mischen, pfeffern.'],''],
+  ['Schoko-Quark',200,31,'3 Min.',['250 g Magerquark','1 TL Backkakao (5 g)','Süßstoff nach Geschmack','Schuss Wasser oder Milch'],['Alles glatt rühren.'],'']]]
+];
+const scaleTxt=(t,f)=>f===1?t:t.replace(/(\d+(?:,\d+)?)(\s?)(g|ml|EL|TL|Eier|Dose|Banane|Zwiebel|Wraps|Möhre|Paprika|Knoblauchzehe)/g,(m,num,sp,u)=>{const v=parseFloat(num.replace(',','.'))*f;return (Math.round(v*10)/10).toLocaleString('de-DE')+sp+u});
+
+/* ---------- Zustand und Speichern ---------- */
+const KEY='vbfit-v1';
+let S={settings:{start:'2026-12-14',startKg:110},days:{},weights:{}};
+let col=null,cloud=false,cur=1,view='today',portions={};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.settings)S=j}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const setSave=t=>{$('#save').textContent=t};
+function put(id,val){saveLocal();if(!col)return;const p=val===null?col.doc(id).delete():col.doc(id).set(val);p.catch(()=>setSave('Speichern im Konto fehlgeschlagen, auf diesem Gerät gesichert'))}
+const dayData=n=>S.days[n]||(S.days[n]={sets:{},done:false});
+const dayNum=()=>Math.floor((today()-pd(S.settings.start))/864e5)+1;
+const dateOf=n=>{const d=pd(S.settings.start);d.setDate(d.getDate()+n-1);return d};
+
+/* ---------- Ansicht: Heute ---------- */
+function renderBoard(){
+  const dn=dayNum(),off=(pd(S.settings.start).getDay()+6)%7;
+  let h=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="wh">${x}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let n=1;n<=31;n++){
+    const p=plan(n),d=S.days[n];
+    h+=`<button class="cell${d&&d.done?' done':''}${n===cur?' cur':''}${n===dn?' today':''}" data-n="${n}" aria-label="Tag ${n}, ${KIND[p.k]}">${n}<small>${{A:'A',B:'B',V:'V',M:'S',P:'–',S:'G'}[p.k]}</small></button>`;
+  }
+  $('#board').innerHTML=h;
+}
+function renderToday(){
+  const p=plan(cur),d=dayData(cur),dt=dateOf(cur),dn=dayNum();
+  $('#htitle').textContent='Tag '+cur+' von 31';
+  $('#hdate').textContent=WDL[dt.getDay()]+', '+dt.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+(cur===dn?' · heute':dn<1&&cur===1?' · Start in '+(1-dn)+(1-dn===1?' Tag':' Tagen'):'');
+  $('#prev').disabled=cur<=1;$('#next').disabled=cur>=31;
+  const train=p.k==='A'||p.k==='B'||p.k==='M';
+  let h=`<span class="kind k-${p.k}">${KIND[p.k]}</span><h2>${p.k==='A'||p.k==='B'?'Krafttraining, ca. 35 Min.':p.k==='M'?'Schultern, Cardio und Mobility':EX[p.ex[0][0]][0]}</h2>`;
+  if(train)h+=`<p class="lead">Woche ${p.w}: ${WEEKN[p.w-1]}. Pausen 60–90 Sekunden. Tippe einen Kreis an, wenn der Satz geschafft ist.</p>
+   <details class="warm"><summary>Aufwärmen, 5 Minuten</summary>1 Min. auf der Stelle marschieren, 20 Armkreise vor und zurück, 10 Hüftkreise je Richtung, 10 langsame Kniebeugen, 10 Ausfallschritte im Wechsel.</details>`;
+  p.ex.forEach(([id,sets,rx],i)=>{
+    const e=EX[id],st=d.sets[i]||[];
+    h+=`<div class="ex"><div class="h"><div class="nm">${e[0]}${rx?`<div class="rx">${sets>1?sets+' × ':''}${rx}</div>`:''}</div></div>`;
+    if(train){h+='<div class="sets">';for(let s=0;s<sets;s++)h+=`<button class="set${st[s]?' on':''}" data-i="${i}" data-s="${s}" aria-pressed="${!!st[s]}" aria-label="${e[0]} Satz ${s+1}">${st[s]?'✓':s+1}</button>`;h+='</div>';
+      h+=`<button class="info" data-x="${i}" aria-expanded="false">So geht's</button><div class="how" id="how${i}" hidden><p>${e[1]}</p>${e[2]?`<p><b>Schwerer:</b> ${e[2]}</p>`:''}</div>`;}
+    else h+=`<p class="tip" style="margin-top:6px">${e[1]}</p>`;
+    h+='</div>';
+  });
+  h+=`<button class="finish${d.done?' on':''}" id="finish">${d.done?'✓ Erledigt':p.k==='P'?'Pause gemacht':'Als erledigt markieren'}</button>`;
+  if((p.k==='A'||p.k==='B')&&p.w===5)h+=`<p class="tip">Neu ab heute: Squat Jumps immer zuerst, direkt nach dem Aufwärmen. Weich und leise landen.</p>`;
+  if(p.k==='S')h+=`<p class="tip">Heute ist Wiegetag. Trag dein Gewicht im Tab Gewicht ein.</p>`;
+  $('#v-today').innerHTML=h;
+  $('#timer').hidden=!(view==='today'&&train);
+  renderBoard();
+}
+$('#v-today').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const d=dayData(cur),p=plan(cur);
+  if(b.dataset.s!==undefined){const i=+b.dataset.i,s=+b.dataset.s;const st=d.sets[i]=d.sets[i]||[];st[s]=!st[s];
+    const all=p.ex.every(([,n],k)=>{const a=d.sets[k]||[];for(let j=0;j<n;j++)if(!a[j])return false;return true});
+    if(all)d.done=true;put('d'+cur,d);if(st[s]&&!all)startTimer(90);renderToday();return;}
+  if(b.dataset.x!==undefined){const el=$('#how'+b.dataset.x);el.hidden=!el.hidden;b.setAttribute('aria-expanded',!el.hidden);b.textContent=el.hidden?"So geht's":'Schließen';return;}
+  if(b.id==='finish'){d.done=!d.done;put('d'+cur,d);renderToday();}
+});
+$('#board').addEventListener('click',ev=>{const b=ev.target.closest('.cell');if(!b)return;cur=+b.dataset.n;show('today')});
+$('#prev').onclick=()=>{if(cur>1){cur--;show('today')}};
+$('#next').onclick=()=>{if(cur<31){cur++;show('today')}};
+
+/* ---------- Pausen-Timer ---------- */
+let tEnd=0,tInt=null,ac=null,osc=null;
+function beepAt(sec){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(osc){try{osc.stop()}catch(e){}}const g=ac.createGain();osc=ac.createOscillator();osc.frequency.value=880;g.gain.value=.15;osc.connect(g).connect(ac.destination);osc.start(ac.currentTime+sec);osc.stop(ac.currentTime+sec+.5)}catch(e){}}
+function tick(){const r=Math.max(0,Math.round((tEnd-Date.now())/1000));$('#tt').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');if(r<=0){clearInterval(tInt);tInt=null;$('#tt').textContent='Los!';try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}}
+function startTimer(sec){tEnd=Date.now()+sec*1000;beepAt(sec);clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+$('#timer').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.t)startTimer(+b.dataset.t);if(b.id==='tstop'){clearInterval(tInt);tInt=null;if(osc){try{osc.stop()}catch(e){}}$('#tt').textContent='Pause'}});
+
+/* ---------- Plan ---------- */
+function renderPlan(){
+  $('#start').value=S.settings.start;const dn=dayNum();let h='';
+  for(let w=1;w<=5;w++){h+=`<div class="wk"><h3>Woche ${w}: ${WEEKN[w-1]}</h3>`;
+    for(let n=(w-1)*7+1;n<=Math.min(w*7,31);n++){const p=plan(n),d=S.days[n],dt=dateOf(n);
+      h+=`<button class="pl" data-n="${n}"><span class="n">${n}</span><span class="d">${WD[dt.getDay()]}</span><span class="t">${KIND[p.k]}${p.w===5&&(p.k==='A'||p.k==='B')?' + Sprünge':''}${n===dn?' · <b>heute</b>':''}</span><span class="c${d&&d.done?' on':''}">${d&&d.done?'✓':''}</span></button>`;}
+    h+='</div>';}
+  $('#plist').innerHTML=h;
+}
+$('#plist').addEventListener('click',ev=>{const b=ev.target.closest('.pl');if(!b)return;cur=+b.dataset.n;show('today');window.scrollTo(0,0)});
+$('#start').addEventListener('change',e=>{if(!e.target.value)return;S.settings.start=e.target.value;put('settings',S.settings);cur=Math.min(Math.max(dayNum(),1),31);renderPlan();renderBoard()});
+
+/* ---------- Essen ---------- */
+function renderFood(){
+  $('#meals').innerHTML=MEALS.map(([t,rs],mi)=>`<div class="meal"><h3>${t}</h3>${rs.map((r,ri)=>{const id=mi+'-'+ri,base=r[7]||1,f=(portions[id]||base)/base;
+    return `<details class="rc" data-id="${id}"${portions[id]?' open':''}><summary><b>${r[0]}</b><span>${r[1]} kcal · ${r[2]} g</span></summary>
+     <p class="m">${r[3]}</p>
+     ${base>1?`<div class="portion">Portionen ${[1,2,4,6].map(q=>`<button data-q="${q}" class="${(portions[id]||base)===q?'on':''}">${q}</button>`).join('')}</div>`:''}
+     <ul>${r[4].map(x=>`<li>${scaleTxt(x,f)}</li>`).join('')}</ul><ol>${r[5].map(x=>`<li>${x}</li>`).join('')}</ol>${r[6]?`<p class="tp">${r[6]}</p>`:''}</details>`}).join('')}</div>`).join('');
+}
+$('#meals').addEventListener('click',ev=>{const b=ev.target.closest('[data-q]');if(!b)return;ev.preventDefault();portions[b.closest('.rc').dataset.id]=+b.dataset.q;renderFood()});
+
+/* ---------- Gewicht ---------- */
+function wList(){return Object.values(S.weights).filter(w=>w&&w.date&&isFinite(w.kg)).sort((a,b)=>a.date<b.date?-1:1)}
+function renderWeight(){
+  const L=wList(),s0=S.settings.startKg||110;$('#wdate').value=$('#wdate').value||ymd(today());
+  $('#s0').textContent=fmt(s0);
+  if(L.length){const last=L[L.length-1].kg,df=last-s0;$('#s1').textContent=fmt(last);$('#s2').textContent=(df>0?'+':df<0?'−':'')+fmt(Math.abs(df))}else{$('#s1').textContent='–';$('#s2').textContent='–'}
+  $('#wlist').innerHTML=L.length?L.slice().reverse().map(w=>`<div class="wl2"><span>${esc(pd(w.date).toLocaleDateString('de-DE'))}</span><b>${esc(fmt(w.kg))} kg</b><button data-del="${esc(w.date)}">Löschen</button></div>`).join(''):'<p class="empty">Noch kein Eintrag. Trag am Sonntag dein erstes Gewicht ein.</p>';
+  drawW();
+}
+const svg=$('#wsvg');
+function drawW(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const s0=S.settings.startKg||110;
+  const WL=wList(),pts=(WL.length&&WL[0].date<=S.settings.start?[]:[{date:S.settings.start,kg:s0}]).concat(WL);
+  const t0=Math.min(pd(S.settings.start).getTime(),pd(pts[0].date).getTime()),t1=Math.max(t0+30*864e5,pd(pts[pts.length-1].date).getTime());
+  const ks=pts.map(p=>p.kg),lo=Math.floor(Math.min(...ks,s0-3)),hi=Math.ceil(Math.max(...ks,s0+1));
+  const m={l:40,r:16,t:14,b:26},x=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),y=k=>m.t+(hi-k)/(hi-lo)*(H-m.t-m.b);
+  let g='';const step=hi-lo>8?2:1;for(let k=lo;k<=hi;k+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(k)}" y2="${y(k)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(k)+4}" text-anchor="end">${k}</text>`;
+  const ts=pd(S.settings.start).getTime(),goal=`<line x1="${x(ts)}" y1="${y(s0)}" x2="${x(t1)}" y2="${y(s0-0.5*(t1-ts)/(7*864e5))}" stroke="var(--lb)" stroke-width="2" stroke-dasharray="5 5"/>`;
+  const line=pts.map((p,i)=>(i?'L':'M')+x(pd(p.date).getTime()).toFixed(1)+' '+y(p.kg).toFixed(1)).join(' ');
+  const dots=pts.map(p=>`<circle cx="${x(pd(p.date).getTime())}" cy="${y(p.kg)}" r="5" fill="var(--y)" stroke="var(--band)" stroke-width="2"/>`).join('');
+  svg.innerHTML=g+goal+`<path d="${line}" fill="none" stroke="var(--band)" stroke-width="3"/>`+dots+`<text x="${W-m.r}" y="${H-6}" text-anchor="end">Gestrichelt: Ziel 0,5 kg pro Woche</text>`;
+}
+const ro=new ResizeObserver(drawW);ro.observe(svg);
+$('#wform').addEventListener('submit',e=>{e.preventDefault();const kg=parseFloat($('#wkg').value),date=$('#wdate').value;if(!date||!(kg>=40&&kg<=250))return;S.weights[date]={date,kg,at:Date.now()};put('w'+date,S.weights[date]);$('#wkg').value='';renderWeight()});
+$('#wlist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const d=b.dataset.del;delete S.weights[d];put('w'+d,null);renderWeight()});
+
+/* ---------- Sicherung ---------- */
+$('#exp').onclick=async()=>{const name='fit-volleyball-sicherung-'+ymd(today())+'.json',txt=JSON.stringify(S,null,1);
+  try{const c=window.claude;if(c&&c.use){const dl=await c.use('downloads');if(dl){await dl.save({filename:name,data:txt});$('#bmsg').textContent='Sicherung gespeichert.';return}}}catch(e){$('#bmsg').textContent='Sicherung wurde nicht gespeichert.';return}
+  try{const bl=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();a.remove();$('#bmsg').textContent='Sicherung erstellt. Du findest sie in deinen Downloads.'}catch(e){$('#bmsg').textContent='Speichern ist hier nicht möglich.'}};
+$('#imp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const j=JSON.parse(r.result);if(!j||!j.settings||typeof j.days!=='object'||typeof j.weights!=='object')throw 0;
+  S={settings:{start:/^\d{4}-\d{2}-\d{2}$/.test(j.settings.start)?j.settings.start:S.settings.start,startKg:+j.settings.startKg||110},days:j.days||{},weights:j.weights||{}};saveLocal();
+  if(col){await col.doc('settings').set(S.settings);for(const n of Object.keys(S.days))await col.doc('d'+n).set(S.days[n]);for(const d of Object.keys(S.weights))await col.doc('w'+d).set(S.weights[d]);}
+  $('#bmsg').textContent='Sicherung geladen.';cur=Math.min(Math.max(dayNum(),1),31);renderPlan();renderBoard()}catch(x){$('#bmsg').textContent='Diese Datei ist keine gültige Sicherung.'}e.target.value=''};r.readAsText(f)});
+
+/* ---------- Offline-App (nur außerhalb von Claude) ---------- */
+try{if(window.top===window&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+
+/* ---------- Tabs ---------- */
+function show(v){view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('#timer').hidden=true;if(v==='today')renderToday();if(v==='plan')renderPlan();if(v==='food')renderFood();if(v==='weight')renderWeight();renderBoard()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(b.dataset.v);window.scrollTo(0,0)}});
+
+cur=Math.min(Math.max(dayNum(),1),31);
+setSave('Auf diesem Gerät gespeichert');
+show('today');
+
+/* ---------- Konto-Speicher ---------- */
+(async()=>{
+  try{
+    const c=window.claude;if(!c||!c.use)return;
+    const [db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    col=db.collection('data/users/'+id);
+    col.onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+      const N={settings:{start:S.settings.start,startKg:110},days:{},weights:{}};
+      snap.docs.forEach(d=>{const v=d.data(),k=d.id;if(k==='settings')N.settings=Object.assign({startKg:110},v);else if(k[0]==='d')N.days[+k.slice(1)]=JSON.parse(JSON.stringify(v));else if(k[0]==='w')N.weights[k.slice(1)]=Object.assign({},v)});
+      const fresh=!cloud;S=N;cloud=true;saveLocal();setSave('In deinem Konto gespeichert, auf allen Geräten');
+      if(fresh)cur=Math.min(Math.max(dayNum(),1),31);
+      if(view==='today')renderToday();else show(view);
+    },()=>setSave('Auf diesem Gerät gespeichert'));
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
